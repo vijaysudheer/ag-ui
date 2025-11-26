@@ -1,14 +1,14 @@
 import { Agent } from '../types';
-import { Trash2, Circle } from 'lucide-react';
+import { Trash2, Link2 } from 'lucide-react';
 
 interface AgentCardProps {
   agent: Agent;
   onDelete: (id: string) => void;
-  isActive: boolean;
-  onToggle: (id: string) => void;
+  isConnected: boolean;
+  onConnect: (agent: Agent) => void;
 }
 
-export const AgentCard = ({ agent, onDelete, isActive, onToggle }: AgentCardProps) => {
+export const AgentCard = ({ agent, onDelete, isConnected, onConnect }: AgentCardProps) => {
   const statusColors = {
     online: 'bg-green-500',
     offline: 'bg-gray-500',
@@ -17,12 +17,17 @@ export const AgentCard = ({ agent, onDelete, isActive, onToggle }: AgentCardProp
 
   return (
     <div className={`bg-gray-800 rounded-lg p-4 border-2 transition-all ${
-      isActive ? 'border-primary-500' : 'border-gray-700'
+      isConnected ? 'border-primary-500 shadow-lg shadow-primary-500/20' : 'border-gray-700'
     }`}>
       <div className="flex items-start justify-between mb-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-1">
           <div className={`w-2 h-2 rounded-full ${statusColors[agent.status]}`} />
           <h3 className="text-lg font-semibold text-white">{agent.name}</h3>
+          {isConnected && (
+            <span className="px-2 py-0.5 bg-primary-600 text-white text-xs rounded">
+              Connected
+            </span>
+          )}
         </div>
         <button
           onClick={() => onDelete(agent.id)}
@@ -33,7 +38,14 @@ export const AgentCard = ({ agent, onDelete, isActive, onToggle }: AgentCardProp
         </button>
       </div>
       
-      <p className="text-gray-400 text-sm mb-3">{agent.description}</p>
+      <p className="text-gray-400 text-sm mb-2">{agent.description}</p>
+      
+      <div className="mb-3">
+        <p className="text-xs text-gray-500 mb-1">Endpoint:</p>
+        <code className="text-xs bg-gray-900 text-gray-300 px-2 py-1 rounded block truncate">
+          {agent.url}
+        </code>
+      </div>
       
       <div className="mb-3">
         <div className="flex flex-wrap gap-1">
@@ -49,14 +61,16 @@ export const AgentCard = ({ agent, onDelete, isActive, onToggle }: AgentCardProp
       </div>
       
       <button
-        onClick={() => onToggle(agent.id)}
-        className={`w-full py-2 px-4 rounded transition-colors ${
-          isActive
-            ? 'bg-red-600 hover:bg-red-700 text-white'
+        onClick={() => onConnect(agent)}
+        disabled={isConnected}
+        className={`w-full py-2 px-4 rounded transition-colors flex items-center justify-center gap-2 ${
+          isConnected
+            ? 'bg-gray-600 cursor-not-allowed text-gray-400'
             : 'bg-primary-600 hover:bg-primary-700 text-white'
         }`}
       >
-        {isActive ? 'Deactivate' : 'Activate'}
+        <Link2 size={16} />
+        {isConnected ? 'Connected' : 'Connect to Agent'}
       </button>
     </div>
   );

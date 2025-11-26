@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Agent, Message } from './types';
+import { Agent, Message, AgentConnection } from './types';
 import { AgentPanel } from './components/AgentPanel';
 import { ChatInterface } from './components/ChatInterface';
 import { AddAgentModal } from './components/AddAgentModal';
@@ -7,8 +7,9 @@ import { AddAgentModal } from './components/AddAgentModal';
 function App() {
   const [agents, setAgents] = useState<Agent[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [activeAgentIds, setActiveAgentIds] = useState<string[]>([]);
+  const [connection, setConnection] = useState<AgentConnection | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
 
   const handleAddAgent = (agentData: Omit<Agent, 'id' | 'createdAt'>) => {
     const newAgent: Agent = {
@@ -21,60 +22,91 @@ function App() {
 
   const handleDeleteAgent = (id: string) => {
     setAgents(agents.filter((agent) => agent.id !== id));
-    setActiveAgentIds(activeAgentIds.filter((agentId) => agentId !== id));
-  };
-
-  const handleToggleAgent = (id: string) => {
-    if (activeAgentIds.includes(id)) {
-      setActiveAgentIds(activeAgentIds.filter((agentId) => agentId !== id));
-    } else {
-      setActiveAgentIds([...activeAgentIds, id]);
+    // Disconnect if deleting the connected agent
+    if (connection?.agentId === id) {
+      setConnection(null);
+      setMessages([]);
     }
   };
 
-  const handleSendMessage = (content: string) => {
+  const handleConnectAgent = (agent: Agent) => {
+    // Create a new thread for this connection
+    const threadId = crypto.randomUUID();
+    
+    setConnection({
+      agentId: agent.id,
+      threadId,
+      url: agent.url,
+    });
+    
+    // Clear previous messages when connecting to a new agent
+    setMessages([]);
+  };
+
+  const handleSendMessage = async (content: string) => {
+    if (!connection) return;
+
     // Add user message
     const userMessage: Message = {
       id: crypto.randomUUID(),
-      agentId: null,
-      agentName: 'You',
+      role: 'user',
       content,
       timestamp: new Date(),
-      type: 'user',
     };
     
     setMessages((prev) => [...prev, userMessage]);
+    setIsProcessing(true);
 
-    // Simulate agent responses
-    const activeAgents = agents.filter((agent) => activeAgentIds.includes(agent.id));
+    try {
+      // Call AG-UI protocol endpoint
+      await sendToAgent(content);
+    } catch (error) {
+      console.error('Error communicating with agent:', error);
+      
+      // Add error message
+      const errorMessage: Message = {
+        id: crypto.randomUUID(),
+        role: 'assistant',
+        content: `Error: ${error instanceof Error ? error.message : 'Failed to communicate with agent'}`,
+        timestamp: new Date(),
+      };
+      setMessages((prev) => [...prev, errorMessage]);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const sendToAgent = async (content: string) => {
+    if (!connection) return;
+
+    const connectedAgent = agents.find((a) => a.id === connection.agentId);
+    if (!connectedAgent) return;
+
+    // In a real implementation, this would use the AG-UI protocol
+    // For now, simulate the agent response
+    const response = await simulateAgentResponse(connectedAgent, content);
     
-    activeAgents.forEach((agent, index) => {
-      setTimeout(() => {
-        const agentMessage: Message = {
-          id: crypto.randomUUID(),
-          agentId: agent.id,
-          agentName: agent.name,
-          content: generateAgentResponse(agent, content),
-          timestamp: new Date(),
-          type: 'agent',
-        };
-        setMessages((prev) => [...prev, agentMessage]);
-      }, 1000 * (index + 1)); // Stagger responses
-    });
+    const agentMessage: Message = {
+      id: crypto.randomUUID(),
+      role: 'assistant',
+      content: response,
+      timestamp: new Date(),
+    };
+    
+    setMessages((prev) => [...prev, agentMessage]);
   };
 
-  const generateAgentResponse = (agent: Agent, userMessage: string): string => {
-    // Simple response generation - in a real app, this would call an actual AI service
-    const responses = [
-      `As ${agent.name}, I can help with that. My capabilities include ${agent.capabilities.join(', ')}.`,
-      `Based on your message "${userMessage}", I'm analyzing it with my ${agent.capabilities[0]} capability.`,
-      `I'm ${agent.name}, and I'm processing your request. ${agent.description}`,
-      `Thanks for reaching out! As an agent with ${agent.capabilities.length} capabilities, I can assist you.`,
-    ];
-    return responses[Math.floor(Math.random() * responses.length)];
+  // Simulate agent response - in production, this would call the actual AG-UI endpoint
+  const simulateAgentResponse = async (agent: Agent, userMessage: string): Promise<string> => {
+    // Simulate network delay
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+
+    return `Hello! I'm ${agent.name}. I received your message: "${userMessage}"\n\n${agent.description}\n\nI can help with: ${agent.capabilities.join(', ')}.\n\nNote: In production, I would be connected to the AG-UI endpoint at ${agent.url} and could orchestrate multiple sub-agents to handle your request.`;
   };
 
-  const activeAgents = agents.filter((agent) => activeAgentIds.includes(agent.id));
+  const connectedAgent = connection 
+    ? agents.find((a) => a.id === connection.agentId) || null
+    : null;
 
   return (
     <div className="w-full h-full bg-gray-950 p-4">
@@ -83,7 +115,7 @@ function App() {
         <header className="mb-4">
           <h1 className="text-3xl font-bold text-white mb-2">A2A Agent Chat</h1>
           <p className="text-gray-400">
-            Manage and communicate with your agent-to-agent system
+            Connect to an agent endpoint - the agent handles multi-agent orchestration
           </p>
         </header>
 
@@ -93,10 +125,10 @@ function App() {
           <div className="lg:col-span-1 h-full min-h-[400px] lg:min-h-0">
             <AgentPanel
               agents={agents}
-              activeAgentIds={activeAgentIds}
+              connectedAgentId={connection?.agentId || null}
               onAddAgent={() => setIsModalOpen(true)}
               onDeleteAgent={handleDeleteAgent}
-              onToggleAgent={handleToggleAgent}
+              onConnectAgent={handleConnectAgent}
             />
           </div>
 
@@ -104,8 +136,9 @@ function App() {
           <div className="lg:col-span-2 h-full min-h-[400px] lg:min-h-0">
             <ChatInterface
               messages={messages}
-              activeAgents={activeAgents}
+              connectedAgent={connectedAgent}
               onSendMessage={handleSendMessage}
+              isProcessing={isProcessing}
             />
           </div>
         </div>
@@ -122,4 +155,3 @@ function App() {
 }
 
 export default App;
-

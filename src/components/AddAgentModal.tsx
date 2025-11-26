@@ -11,22 +11,25 @@ interface AddAgentModalProps {
 export const AddAgentModal = ({ isOpen, onClose, onAdd }: AddAgentModalProps) => {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [url, setUrl] = useState('');
   const [capability, setCapability] = useState('');
   const [capabilities, setCapabilities] = useState<string[]>([]);
   const [status, setStatus] = useState<'online' | 'offline' | 'busy'>('online');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (name.trim() && description.trim()) {
+    if (name.trim() && description.trim() && url.trim()) {
       onAdd({
         name,
         description,
+        url,
         capabilities,
         status,
       });
       // Reset form
       setName('');
       setDescription('');
+      setUrl('');
       setCapability('');
       setCapabilities([]);
       setStatus('online');
@@ -71,6 +74,19 @@ export const AddAgentModal = ({ isOpen, onClose, onAdd }: AddAgentModalProps) =>
               placeholder="Enter agent name"
               required
             />
+          </div>
+
+          <div className="mb-4">
+            <label className="block text-gray-300 mb-2 text-sm">AG-UI Endpoint URL</label>
+            <input
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              className="w-full bg-gray-700 text-white px-3 py-2 rounded focus:outline-none focus:ring-2 focus:ring-primary-500"
+              placeholder="https://your-agent-endpoint.com/agent"
+              required
+            />
+            <p className="text-xs text-gray-400 mt-1">The AG-UI protocol endpoint for this agent</p>
           </div>
 
           <div className="mb-4">
